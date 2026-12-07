@@ -25,13 +25,15 @@ export function Field({ label, hint, error, required, htmlFor, children, classNa
           {required && <span className="ml-1 text-ember">*</span>}
         </label>
       )}
-      {hint && <p className="text-[13px] leading-relaxed text-white/45">{hint}</p>}
+      {/* The hint sits under the input, so fields side by side keep their
+          inputs level however long each hint runs. */}
       {children}
       {error && (
         <p role="alert" className="text-[13px] font-medium text-ember">
           {error}
         </p>
       )}
+      {hint && <p className="text-[13px] leading-relaxed text-white/45">{hint}</p>}
     </div>
   );
 }

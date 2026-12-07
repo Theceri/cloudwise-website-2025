@@ -191,7 +191,7 @@ export function hubFaq({ nextKickstart, nextEssentials } = {}) {
     },
     {
       q: 'How do I pay?',
-      a: 'By M-Pesa. When you book on this website you get an M-Pesa prompt on your phone, or you pay to our paybill yourself with the account number shown at checkout. Every class is paid in full at booking.',
+      a: 'By M-Pesa or by card. With M-Pesa you get a prompt on your phone, or you pay to our paybill yourself with the account number shown at checkout. By card, any Visa or Mastercard works, so you can pay from outside Kenya or for someone else, with no M-Pesa number needed. Every class is paid in full at booking.',
     },
     { q: 'Is this a ChatGPT course?', a: 'It is taught on Claude, on free accounts. ChatGPT, Gemini and Copilot are run against the same task so you see the real differences.' },
     { q: 'Are the sessions recorded?', a: 'No. You receive every prompt we type in class, in writing, the same week. The WhatsApp community answers the questions that come up later.' },

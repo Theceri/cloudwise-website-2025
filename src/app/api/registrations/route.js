@@ -3,8 +3,7 @@ import { NextResponse } from 'next/server';
 import { findCredit, priceAfterCredit, releaseCredit, reserveCredit } from '@/lib/credits';
 import { onRegistrationCreated } from '@/lib/lifecycle';
 import { readAttribution } from '@/lib/meta/capi';
-import { normalisePhone } from '@/lib/payments/daraja';
-import { TEAM_LEAD_HEADCOUNT, validateRegistration } from '@/lib/registration-form';
+import { TEAM_LEAD_HEADCOUNT, normaliseContactPhone, validateRegistration } from '@/lib/registration-form';
 import { countPaidRegistrations, createRegistration, isStoreConfigured } from '@/lib/store';
 import {
   TRACKS,
@@ -99,7 +98,8 @@ export async function POST(request) {
     }
   }
 
-  const phone = normalisePhone(value.phone) || value.phone;
+  // Kenyan or international. M-Pesa asks for its own number at checkout.
+  const phone = normaliseContactPhone(value.phone) || value.phone;
 
   // Credits: a code the buyer typed, or else any credit held by their phone or
   // email. The code must belong to the same person, so a code read off

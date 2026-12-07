@@ -4,7 +4,7 @@ import { CalendarDays, Laptop, MapPin } from 'lucide-react';
 
 import { Checkout } from '@/components/training/Checkout';
 import { Reveal } from '@/components/anim/Reveal';
-import { paybillInstructions } from '@/lib/payments/daraja';
+import { displayPhone, normalisePhone, paybillInstructions } from '@/lib/payments/daraja';
 import { isCardPaymentEnabled } from '@/lib/payments/paystack';
 import { getRegistration } from '@/lib/store';
 import {
@@ -50,7 +50,10 @@ export default async function CheckoutPage({ params }) {
     reference: registration.reference,
     amount: registration.amount,
     status: registration.status,
-    phone: registration.phone || '',
+    // Only a Kenyan number can take an M-Pesa prompt. A booking made with a
+    // foreign WhatsApp number starts on the card tab with the M-Pesa box empty.
+    phone: normalisePhone(registration.phone) ? displayPhone(registration.phone) : '',
+    kenyanPhone: Boolean(normalisePhone(registration.phone)),
     receipt: registration.paymentReceipt || null,
     track: registration.track,
     // The value reported to Meta and GA4: list price less any credit, the same

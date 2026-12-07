@@ -51,7 +51,8 @@ function watchIntervalFor(elapsedMs) {
 }
 
 export function Checkout({ booking, fallback, cardEnabled }) {
-  const [method, setMethod] = useState('mpesa');
+  // Someone who booked with a foreign number is almost certainly paying by card.
+  const [method, setMethod] = useState(cardEnabled && !booking.kenyanPhone ? 'card' : 'mpesa');
   const [phone, setPhone] = useState(booking.phone || '');
   const [state, setState] = useState(booking.status === 'paid' ? 'paid' : 'idle');
   const [message, setMessage] = useState('');
@@ -283,6 +284,9 @@ export function Checkout({ booking, fallback, cardEnabled }) {
 
             <label htmlFor="mpesa-phone" className="block text-sm font-medium text-white/85">
               M-Pesa number
+              <span className="mt-0.5 block text-[13px] font-normal text-white/45">
+                The phone that pays. It can be different from your WhatsApp number.
+              </span>
             </label>
             <input
               id="mpesa-phone"
@@ -340,6 +344,10 @@ export function Checkout({ booking, fallback, cardEnabled }) {
             <h3 className="font-display text-lg font-semibold text-white">Pay by card</h3>
             <p className="mt-1 text-sm text-white/55">
               Visa and Mastercard, processed securely by Paystack. You will come straight back here.
+            </p>
+            <p className="mt-2 text-sm text-white/55">
+              Paying from outside Kenya, or for someone else? Any Visa or Mastercard works. No
+              M-Pesa number needed.
             </p>
           </div>
 

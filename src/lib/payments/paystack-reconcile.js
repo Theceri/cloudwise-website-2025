@@ -33,6 +33,13 @@ export async function reconcilePaystack(attemptReference) {
     return { status: 'pending', reason: err?.message };
   }
 
+  // Still being processed, for example while the bank's 3-D Secure check runs.
+  // Not a failure: recording it as one would tell the customer their card was
+  // declined and email them so, minutes before the charge succeeds.
+  if (verified.inProgress) {
+    return { status: 'pending', registration, reason: verified.status };
+  }
+
   if (!verified.succeeded) {
     if (payment.status === 'pending') {
       await patchPayment('paystack', attemptReference, {

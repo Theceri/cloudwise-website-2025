@@ -3,6 +3,13 @@ const nextConfig = {
   // Do not advertise the framework in every response.
   poweredByHeader: false,
 
+  // Development only. Paystack and Safaricom need a public address to send the
+  // customer and the callbacks back to, so payments are tested through an ngrok
+  // tunnel. Next.js refuses its dev socket to any host not listed here, and a
+  // page that cannot open it never hydrates: the card return page then shows
+  // "Confirming your payment" forever. Ignored by production builds.
+  allowedDevOrigins: ['*.ngrok-free.app', '*.ngrok-free.dev', '*.ngrok.app', '*.ngrok.io'],
+
   // Security headers on every route. Only HSTS was sent before (technical
   // audit, 14 October 2026), on a site whose checkout takes payments.
   // frame-ancestors 'self' stops other sites framing the checkout
