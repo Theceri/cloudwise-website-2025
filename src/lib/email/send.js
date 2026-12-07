@@ -66,6 +66,8 @@ export async function sendEmail({ to, subject, html, text, replyTo, bcc, tags, a
         ...(tags ? { tags } : {}),
       }),
       cache: 'no-store',
+      // Payment webhooks and the card return page wait on these sends.
+      signal: AbortSignal.timeout(15000),
     });
 
     const body = await res.json().catch(() => ({}));

@@ -36,7 +36,10 @@ import {
 /**
  * The registration form, one version per tier.
  *
- *   Kickstart   name, email, M-Pesa number, the Wednesday, consent.
+ *   Kickstart   name, email, WhatsApp number, the Wednesday, consent.
+ *
+ * The phone number is for contact, Kenyan or international. Payment is chosen
+ * at checkout, which asks for an M-Pesa number only on the M-Pesa tab.
  *   Essentials  adds the date, attendance, who they are, headcount, where their
  *               time goes and AI experience, plus a credit code.
  *   Programme   the full questionnaire, because those answers genuinely shape
@@ -115,7 +118,7 @@ export function RegistrationForm({ track, dates = [], price, initialCreditCode =
     const code = form.creditCode.trim();
     if (!code) return;
     if (!form.phone && !form.email) {
-      setErrors((prev) => ({ ...prev, creditCode: 'Enter your M-Pesa number or email above first.' }));
+      setErrors((prev) => ({ ...prev, creditCode: 'Enter your WhatsApp number or email above first.' }));
       return;
     }
     setCreditState('checking');
@@ -284,11 +287,11 @@ export function RegistrationForm({ track, dates = [], price, initialCreditCode =
           </div>
           <div id="field-phone">
             <Field
-              label="M-Pesa phone number"
+              label="WhatsApp number"
               required
               error={errors.phone}
               htmlFor="phone"
-              hint="We send the payment prompt to this number."
+              hint="Your joining link and reminders come here. Outside Kenya? Start with your country code. You choose M-Pesa or card on the next step."
             >
               <TextInput
                 id="phone"

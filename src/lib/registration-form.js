@@ -104,6 +104,38 @@ export const CREDIT_CODE_RE = /^[A-Z0-9-]{6,20}$/;
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const PHONE_RE = /^(?:\+?254|0)?[17]\d{8}$/;
 
+// Any other country: a + or 00, then the country code and number, 8 to 15
+// digits in all (the international maximum).
+const INTERNATIONAL_PHONE_RE = /^(?:\+|00)[1-9]\d{7,14}$/;
+
+/**
+ * The contact number: a Kenyan mobile, or any number with its country code.
+ *
+ * It is for WhatsApp and the joining details, not for payment. Someone abroad
+ * paying by card has no Kenyan number, and must still be able to book.
+ */
+export function isValidContactPhone(input) {
+  const compact = String(input || '').replace(/[\s().-]/g, '');
+  return PHONE_RE.test(compact) || INTERNATIONAL_PHONE_RE.test(compact);
+}
+
+/**
+ * Digits with the country code and no "+": "0712 345 678" → "254712345678",
+ * "+44 7700 900123" → "447700900123". The same shape the M-Pesa records use,
+ * so a Kenyan number matches across both.
+ */
+export function normaliseContactPhone(input) {
+  const compact = String(input || '').replace(/[\s().-]/g, '');
+  if (PHONE_RE.test(compact)) {
+    const digits = compact.replace(/^\+/, '');
+    if (digits.startsWith('254')) return digits;
+    if (digits.startsWith('0')) return `254${digits.slice(1)}`;
+    return `254${digits}`;
+  }
+  if (INTERNATIONAL_PHONE_RE.test(compact)) return compact.replace(/^(?:\+|00)/, '');
+  return null;
+}
+
 const TEXT_LIMITS = {
   firstName: 60,
   lastName: 60,
@@ -163,8 +195,8 @@ export function validateRegistration(input = {}) {
   }
 
   value.phone = text('phone', { required: true });
-  if (value.phone && !PHONE_RE.test(value.phone.replace(/[\s-]/g, ''))) {
-    errors.phone = 'Use a Kenyan mobile number, e.g. 0712 345 678.';
+  if (value.phone && !isValidContactPhone(value.phone)) {
+    errors.phone = 'Use a Kenyan number such as 0712 345 678, or start with your country code, such as +44.';
   }
 
   value.organization = text('organization');

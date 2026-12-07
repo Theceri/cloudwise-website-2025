@@ -8,15 +8,22 @@ import { trackPurchase } from '@/lib/analytics/funnel';
 import { TRACKS } from '@/lib/training';
 
 /**
- * Verifies a card payment when the customer returns from Paystack.
+ * Shows the outcome of a card payment when the customer returns from Paystack.
  *
- * Runs once on mount and, if the answer is still inconclusive, retries a few
- * times: Paystack occasionally redirects a beat before the charge is finalised
- * on their side, and telling someone their payment failed when it is merely
- * slow is the worst possible outcome here.
+ * The server checks once while rendering the page and passes its answer in as
+ * `initialStatus`. If that answer is still "pending", this keeps asking:
+ * Paystack occasionally redirects before the charge is final, and telling
+ * someone their payment failed when it is merely slow is the worst possible
+ * outcome here.
+ *
+ * Every check has its own timeout. A check that never answers must not hold
+ * the spinner on screen, because the booking is usually already confirmed by
+ * the time the confirmation emails finish sending.
  */
 
-const MAX_ATTEMPTS = 6;
+// About two minutes of checking before the "still confirming" message.
+const MAX_ATTEMPTS = 30;
+const CHECK_TIMEOUT_MS = 12000;
 
 /**
  * Report the sale from the browser. The verify call does not carry the track,
@@ -39,15 +46,30 @@ async function reportPurchase(reference) {
     // See above.
   }
 }
-const RETRY_MS = 3000;
+const RETRY_MS = 4000;
 
-export function PaystackReturn({ bookingReference, attemptReference }) {
-  const [state, setState] = useState(attemptReference ? 'checking' : 'missing');
-  const [message, setMessage] = useState('');
+function stateFor(attemptReference, initialStatus) {
+  if (!attemptReference) return 'missing';
+  if (initialStatus === 'paid' || initialStatus === 'failed') return initialStatus;
+  return 'checking';
+}
+
+export function PaystackReturn({ bookingReference, attemptReference, initialStatus, initialMessage }) {
+  const [state, setState] = useState(() => stateFor(attemptReference, initialStatus));
+  const [message, setMessage] = useState(initialMessage || '');
   const attempts = useRef(0);
 
+  // The server saw the payment succeed, so this page did not watch it happen in
+  // the browser. Report the sale once, the same as the polling path does.
+  const reported = useRef(false);
   useEffect(() => {
-    if (!attemptReference) return undefined;
+    if (initialStatus !== 'paid' || reported.current) return;
+    reported.current = true;
+    reportPurchase(bookingReference);
+  }, [initialStatus, bookingReference]);
+
+  useEffect(() => {
+    if (!attemptReference || initialStatus === 'paid' || initialStatus === 'failed') return undefined;
 
     let cancelled = false;
     let timer;
@@ -59,22 +81,26 @@ export function PaystackReturn({ bookingReference, attemptReference }) {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ reference: attemptReference }),
+          signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
         });
         const data = await res.json();
         if (cancelled) return;
 
-        if (data.status === 'paid') {
+        // A payment reference from another booking proves nothing here.
+        const ours = !data.bookingReference || data.bookingReference === bookingReference;
+
+        if (ours && data.status === 'paid') {
           setState('paid');
           reportPurchase(bookingReference);
           return;
         }
-        if (data.status === 'failed') {
+        if (ours && data.status === 'failed') {
           setState('failed');
           setMessage(data.message || 'Your card was declined.');
           return;
         }
       } catch {
-        // Fall through to the retry below.
+        // A timeout or a dropped connection. Fall through to the retry below.
       }
 
       if (cancelled) return;
@@ -90,7 +116,7 @@ export function PaystackReturn({ bookingReference, attemptReference }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [attemptReference]);
+  }, [attemptReference, bookingReference, initialStatus]);
 
   if (state === 'paid') {
     return (
@@ -140,11 +166,16 @@ export function PaystackReturn({ bookingReference, attemptReference }) {
     );
   }
 
+  return <ConfirmingPanel />;
+}
+
+/** The spinner. Also the server's placeholder while it checks with Paystack. */
+export function ConfirmingPanel() {
   return (
     <Panel
       icon={<Loader2 size={28} className="animate-spin" />}
       title="Confirming your payment"
-      body="One moment — we are checking with your bank. Please do not close this page."
+      body="One moment. We are checking with your bank. Please do not close this page."
     />
   );
 }

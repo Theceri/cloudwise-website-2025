@@ -53,6 +53,8 @@ async function paystackRequest(path, { method = 'GET', body } = {}) {
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
     cache: 'no-store',
+    // A customer is waiting on every one of these calls.
+    signal: AbortSignal.timeout(15000),
   });
 
   const json = await res.json().catch(() => ({}));
@@ -95,11 +97,16 @@ export async function initializeTransaction({
   };
 }
 
+// Transaction states that can still end in success. "abandoned" is not here:
+// Paystack uses it for a checkout the customer left without paying.
+const IN_PROGRESS = new Set(['ongoing', 'pending', 'processing', 'queued']);
+
 /** Authoritative check on a transaction — used on return from checkout. */
 export async function verifyTransaction(reference) {
   const data = await paystackRequest(`/transaction/verify/${encodeURIComponent(reference)}`);
   return {
     succeeded: data.status === 'success',
+    inProgress: IN_PROGRESS.has(data.status),
     status: data.status,
     amountKes: Number(data.amount || 0) / 100,
     currency: data.currency,
