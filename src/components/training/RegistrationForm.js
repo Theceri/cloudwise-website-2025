@@ -302,7 +302,9 @@ export function RegistrationForm({ track, dates = [], price, initialCreditCode =
                 value={form.phone}
                 onChange={setInput('phone')}
                 error={errors.phone}
-                placeholder="0712 345 678"
+                placeholder="+254 712 345 678 · +1 202 555 0143"
+                // One size down so both examples fit in the narrowest column.
+                className="placeholder:text-[14px]"
               />
             </Field>
           </div>
