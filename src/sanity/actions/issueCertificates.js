@@ -14,7 +14,8 @@ import { apiVersion } from '../env';
  * to issue them. The site issues only for bookings marked in the last 30
  * minutes, so no secret is needed in the browser: only someone who can edit
  * bookings in the Studio can mark one. Issuing twice is safe; a booking that
- * already has a certificate is skipped.
+ * already has a certificate keeps it, and a certificate that was never emailed
+ * (one made by hand) is emailed then.
  */
 
 const CERTIFICATE_TRACKS = ['kickstart', 'essentials', 'individual'];
@@ -53,11 +54,15 @@ function useIssue({ doc, onComplete, wholeClass }) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `The site answered ${res.status}.`);
 
+      // An existing certificate that was never emailed (one made by hand) is
+      // emailed now, so count emails as well as new certificates.
       const issued = data.results?.filter((r) => r.issued) || [];
-      const skipped = data.results?.filter((r) => !r.issued) || [];
+      const emailed = data.results?.filter((r) => r.emailed) || [];
+      const skipped = data.results?.filter((r) => !r.emailed) || [];
+      const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
       toast.push({
-        status: issued.length ? 'success' : 'info',
-        title: `${issued.length} certificate${issued.length === 1 ? '' : 's'} issued and emailed`,
+        status: emailed.length ? 'success' : 'info',
+        title: `${plural(issued.length, 'certificate')} issued, ${plural(emailed.length, 'email')} sent`,
         description: skipped.length
           ? `Skipped ${skipped.length}: ${skipped.map((r) => `${r.reference} (${r.reason})`).join(', ')}`
           : undefined,
@@ -103,7 +108,7 @@ export function IssueClassCertificatesAction({ published, draft, onComplete }) {
     onHandle: () => setConfirming(true),
     dialog: confirming && {
       type: 'confirm',
-      message: `Issue and email a certificate to every paid booking on this class (${doc.cohortLabel || doc.cohortId})? Bookings that already have one are skipped.`,
+      message: `Issue and email a certificate to every paid booking on this class (${doc.cohortLabel || doc.cohortId})? A booking that already has one keeps it, and gets it by email only if it was never emailed.`,
       onCancel: () => {
         setConfirming(false);
         onComplete();

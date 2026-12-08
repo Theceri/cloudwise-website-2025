@@ -52,6 +52,12 @@ export async function issueCertificate(registration) {
   const kind = certificateKindFor(registration?.track);
   if (!kind) return { issued: false, reason: 'this course has no certificate' };
   if (registration.status !== 'paid') return { issued: false, reason: 'booking is not paid' };
+  if (!registration.reference) return { issued: false, reason: 'booking has no reference' };
+
+  // A certificate made by hand in the Studio has no claim lock, so look for
+  // one first. Without this the button would issue a second certificate.
+  const existing = await certificateFor(registration.reference);
+  if (existing) return { issued: false, reason: 'already issued', certificate: existing };
 
   const claim = `certificate.${registration.reference}`;
   if (!(await claimOnce(claim))) {

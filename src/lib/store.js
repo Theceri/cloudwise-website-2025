@@ -48,6 +48,24 @@ export async function getRegistration(reference) {
   return writeClient.getDocument(registrationId(reference));
 }
 
+/**
+ * A booking by its reference, including bookings typed into the Studio by
+ * hand. Those can carry a reference the site would never generate (AFKA01)
+ * and a document id that does not follow `registration.{reference}`, so fall
+ * back to matching the reference field.
+ */
+export async function findRegistration(reference) {
+  const ref = String(reference || '').trim();
+  if (!ref) return null;
+  const byId = await getRegistration(ref);
+  if (byId) return byId;
+  return writeClient.fetch(
+    `*[_type == "trainingRegistration" && reference == $ref && !(_id in path("drafts.**"))][0]`,
+    { ref },
+    { cache: 'no-store' }
+  );
+}
+
 export async function patchRegistration(reference, fields) {
   assertConfigured();
   return writeClient.patch(registrationId(reference)).set(fields).commit();
