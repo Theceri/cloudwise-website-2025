@@ -141,7 +141,7 @@ When you want the list *now* rather than the version attached to whichever alert
 you happen to have open, use the download link:
 
 ```
-https://cloudwise.co.ke/api/registrations/export?secret=YOUR_CRON_SECRET
+https://www.cloudwise.co.ke/api/registrations/export?secret=YOUR_CRON_SECRET
 ```
 
 It takes optional filters, which is the quickest way to hand the partner their
@@ -474,22 +474,22 @@ it arrives as unattributed money you match by hand.
 
 So when you finish testing, move it to the live domain:
 
-1. Set `PUBLIC_BASE_URL=https://cloudwise.co.ke` in the production environment
+1. Set `PUBLIC_BASE_URL=https://www.cloudwise.co.ke` in the production environment
    (Vercel → Settings → Environment Variables), or remove it entirely — with it
    unset the code falls back to the site URL anyway.
 2. Make sure `TEST_PAYMENT_AMOUNT_KES` is **not** set in production.
 3. Deploy, then open once:
 
    ```
-   https://cloudwise.co.ke/api/payments/mpesa/register-urls?secret=YOUR_CRON_SECRET
+   https://www.cloudwise.co.ke/api/payments/mpesa/register-urls?secret=YOUR_CRON_SECRET
    ```
 
-4. Confirm the JSON that comes back names `cloudwise.co.ke`, not a tunnel:
+4. Confirm the JSON that comes back names `www.cloudwise.co.ke`, not a tunnel:
 
    ```json
    {"ok":true,
-    "confirmationUrl":"https://cloudwise.co.ke/api/payments/paybill/c2b",
-    "validationUrl":"https://cloudwise.co.ke/api/payments/paybill/c2b/validation",
+    "confirmationUrl":"https://www.cloudwise.co.ke/api/payments/paybill/c2b",
+    "validationUrl":"https://www.cloudwise.co.ke/api/payments/paybill/c2b/validation",
     "response":{"ResponseCode":"00000000","ResponseDescription":"Success"}}
    ```
 
@@ -516,17 +516,39 @@ and during development it almost certainly did — then **every direct-paybill
 payment on the live shortcode is being delivered to an address that no longer
 exists**, and will be until you get it changed.
 
-The only way to change it: email **apisupport@safaricom.co.ke** from the account
-that owns the shortcode, quote the shortcode, and ask them to update the
-registered C2B confirmation and validation URLs to:
+No API call changes it, but the Daraja portal does. This is how the live paybill
+was fixed on 10 December 2026:
+
+1. Log in to <https://developer.safaricom.co.ke> as the account that owns the
+   production app (`Prod-cloudwise-limited-1709563156`).
+2. Click **URL Management** under **Self Service**, then **View URLs**. Enter
+   shortcode `4131947`, an M-Pesa Org portal username (`webuser`), and the OTP
+   sent to the operator's phone. The registered URLs appear.
+3. Click **Delete URLs**. The deletion needs two different operators: an
+   initiator (`webuser`) and an approver (`theceri`, the Business Administrator),
+   each with their own OTP. `apiuser` is the API operator and cannot approve.
+4. Click **Register New URLs**. Choose Response Type **Completed** and enter:
 
 | | |
 |---|---|
-| ConfirmationURL | `https://cloudwise.co.ke/api/payments/paybill/c2b` |
-| ValidationURL | `https://cloudwise.co.ke/api/payments/paybill/c2b/validation` |
+| ConfirmationURL | `https://www.cloudwise.co.ke/api/payments/paybill/c2b` |
+| ValidationURL | `https://www.cloudwise.co.ke/api/payments/paybill/c2b/validation` |
 
-Give them the **production domain**, never a tunnel address. You are unlikely to
-get a second go.
+5. Pay Ksh 10 to the paybill against a real booking reference. It must appear in
+   the Studio as a **Part payment** within two minutes.
+
+If the portal says "Urls already exist" straight after a deletion, reload and
+click **View URLs** again before retrying: the first **Register** click has
+usually worked and the list had not refreshed.
+
+If the portal route fails, email **apisupport@safaricom.co.ke** from the account
+that owns the shortcode, quote the shortcode, and ask them to delete the
+registered C2B URLs. Give them the **production domain**, never a tunnel address.
+
+Keep the `www`. The bare `cloudwise.co.ke` answers every request with a 307
+redirect to `www.cloudwise.co.ke`, and Safaricom does not follow redirects, so a
+URL without `www` loses every notification without an error. The same applies to
+the Paystack webhook URL.
 
 **So how do you test the paybill before launch?** You do not, on the live
 shortcode. Test C2B end to end on **sandbox** (`MPESA_ENVIRONMENT=sandbox`),
@@ -549,7 +571,7 @@ PAYBILL_FALLBACK_ENABLED=false
 
 Checkout then offers the STK prompt alone, and the paybill disappears from the
 registration and payment-failed emails too. Delete the line and redeploy once
-Safaricom confirms the URLs are pointed at `cloudwise.co.ke`.
+Safaricom confirms the URLs are pointed at `www.cloudwise.co.ke`.
 
 The code cannot work this out for itself — there is no read-back endpoint, and a
 stale registration fails silently — so it is a switch you throw deliberately.
@@ -575,7 +597,7 @@ Fix it from the M-Pesa code on the confirmation SMS:
 ```powershell
 $secret = "YOUR_CRON_SECRET"
 $body = '{"reference":"A2KWGM","receipt":"TH41ABCD2X"}'
-Invoke-RestMethod -Method Post -Uri "https://cloudwise.co.ke/api/payments/paybill/reconcile" `
+Invoke-RestMethod -Method Post -Uri "https://www.cloudwise.co.ke/api/payments/paybill/reconcile" `
   -Headers @{ Authorization = "Bearer $secret" } `
   -ContentType "application/json" -Body $body
 ```
@@ -745,7 +767,7 @@ Still on the **API Keys & Webhooks** page:
 3. Click **Save Changes**.
 
 > Remember to update this every time your tunnel address changes, and to set it
-> to `https://cloudwise.co.ke/api/payments/paystack/webhook` for the live site.
+> to `https://www.cloudwise.co.ke/api/payments/paystack/webhook` for the live site.
 
 ### 7.4 Fill in the settings
 
@@ -781,7 +803,7 @@ should read **Not applicable** (card money settles through Paystack, not us).
 2. Once approved, switch the dashboard to **Live Mode** and copy the live keys
    (`sk_live_`, `pk_live_`) into Vercel.
 3. Set the live Webhook URL to
-   `https://cloudwise.co.ke/api/payments/paystack/webhook`.
+   `https://www.cloudwise.co.ke/api/payments/paystack/webhook`.
 
 ---
 
@@ -1027,7 +1049,7 @@ You get a small summary back, and the round-up email arrives at your
 
 | Provider | Where | Set it to |
 |---|---|---|
-| Paystack | Settings → API Keys & Webhooks → Webhook URL | `https://cloudwise.co.ke/api/payments/paystack/webhook` |
+| Paystack | Settings → API Keys & Webhooks → Webhook URL | `https://www.cloudwise.co.ke/api/payments/paystack/webhook` |
 | Daraja — STK push | Nothing to do | The website sends its callback URL with each request |
 | Daraja — C2B / paybill | **Email apisupport@safaricom.co.ke** | See §6.5 — one-shot on a live shortcode, so it cannot be changed from here |
 | SasaPay | Nothing to do | Same as STK |

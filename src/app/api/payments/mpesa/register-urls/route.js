@@ -46,7 +46,7 @@ export async function GET(request) {
     // freely, so this only ever surfaces once you are on the real paybill —
     // usually while pointing callbacks at a tunnel that has since died.
     //
-    // The only way to change them is to ask Safaricom, so say that plainly
+    // The API cannot change them, but the Daraja portal can, so say that plainly
     // rather than leaving a bare "already registered" to be puzzled over.
     if (/already registered/i.test(message)) {
       return NextResponse.json(
@@ -57,9 +57,11 @@ export async function GET(request) {
             'this paybill cannot be changed through the API, so direct-paybill payments are ' +
             'still being sent wherever they were first pointed.',
           fix:
-            'Email apisupport@safaricom.co.ke from the account that owns the shortcode, quote ' +
-            'the shortcode, and ask them to update the registered C2B confirmation and ' +
-            'validation URLs to the ones below. Register the production domain, not a tunnel.',
+            'On developer.safaricom.co.ke, open Self Service > URL Management, view the ' +
+            'registered URLs and delete them (an initiator and a different approver from the ' +
+            'M-Pesa Org portal, each with an OTP). Then register the two URLs below with ' +
+            'Response Type Completed. If that fails, ask apisupport@safaricom.co.ke to delete ' +
+            'them. Register the production domain, not a tunnel.',
           note:
             'STK push is unaffected — it carries its callback URL on every request, so it ' +
             'always follows PUBLIC_BASE_URL. Paybill payments that miss their confirmation ' +
