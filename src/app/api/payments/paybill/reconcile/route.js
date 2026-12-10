@@ -33,7 +33,7 @@ export const dynamic = 'force-dynamic';
  * Safaricom's confirmation does eventually turn up it deduplicates against this
  * one instead of paying the booking twice.
  *
- *   curl -X POST https://cloudwise.co.ke/api/payments/paybill/reconcile \
+ *   curl -X POST https://www.cloudwise.co.ke/api/payments/paybill/reconcile \
  *     -H "Authorization: Bearer $CRON_SECRET" \
  *     -H "Content-Type: application/json" \
  *     -d '{"reference":"A2KWGM","receipt":"TH41ABCD2X"}'

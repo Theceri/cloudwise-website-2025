@@ -415,7 +415,7 @@ set it once** — the second attempt is refused with *"URLs are already
 registered"*. So:
 
 - ❌ **Never register a tunnel address on the live paybill (4131947).** You get
-  one shot, and it must be `https://cloudwise.co.ke/api/payments/paybill/c2b`.
+  one shot, and it must be `https://www.cloudwise.co.ke/api/payments/paybill/c2b`.
 - ✅ **Do use the tunnel for sandbox C2B testing**, where you can re-register as
   often as you like.
 - ✅ **Do use it for STK push testing** on either environment.
