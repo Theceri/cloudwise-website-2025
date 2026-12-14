@@ -4,6 +4,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { ProxyAgent, fetch as undiciFetch } from 'undici';
+
 import { normaliseReference } from '@/lib/training';
 
 /**
@@ -74,6 +76,57 @@ export function displayPhone(msisdn) {
 }
 
 // ---------------------------------------------------------------------------
+// Egress relay
+// ---------------------------------------------------------------------------
+
+/**
+ * Since 10 November 2026 Safaricom accepts B2B and B2C requests only from
+ * whitelisted IP addresses. Vercel functions have no fixed outbound IP, so
+ * those calls go out through a small forward proxy on the Cloudwise Contabo
+ * server (38.242.149.187, /opt/daraja-relay), which is the address Safaricom
+ * has on file.
+ *
+ * It is a CONNECT tunnel, so HTTPS runs end to end and the relay never sees
+ * the token or the security credential. It only forwards the request: the
+ * B2B result still comes from Safaricom straight to our ResultURL.
+ *
+ * STK push, STK query and C2B registration are not IP-restricted and keep
+ * going direct, so the relay being down can never stop customers paying.
+ *
+ * Undici's own fetch, not the global one: the global fetch is the undici that
+ * ships inside Node, and a dispatcher from a different undici copy is not
+ * guaranteed to be accepted by it.
+ */
+let relayCache = { url: null, agent: null };
+
+function relayAgent() {
+  const url = (process.env.DARAJA_PROXY_URL || '').trim();
+  if (!url) return null;
+  if (relayCache.url !== url) relayCache = { url, agent: new ProxyAgent(url) };
+  return relayCache.agent;
+}
+
+async function darajaFetch(url, init, { viaRelay = false } = {}) {
+  if (!viaRelay) return fetch(url, init);
+
+  const agent = relayAgent();
+  if (!agent) {
+    // Without the relay, production B2B is refused by Safaricom with an error
+    // that never mentions IPs. Say what is actually wrong instead.
+    if (darajaConfig().env === 'production') {
+      throw new Error(
+        'DARAJA_PROXY_URL is not set. Safaricom only accepts B2B requests from the ' +
+          'whitelisted relay IP, so this request cannot be sent directly from Vercel.'
+      );
+    }
+    return fetch(url, init);
+  }
+
+  const { cache, ...rest } = init; // Next.js-only option, unknown to undici
+  return undiciFetch(url, { ...rest, dispatcher: agent });
+}
+
+// ---------------------------------------------------------------------------
 // Auth
 // ---------------------------------------------------------------------------
 
@@ -86,7 +139,7 @@ export function displayPhone(msisdn) {
 // checking your credentials will explain.
 let tokenCache = { key: null, token: null, expiresAt: 0 };
 
-export async function getAccessToken({ force = false } = {}) {
+export async function getAccessToken({ force = false, viaRelay = false } = {}) {
   const c = darajaConfig();
   if (!c.consumerKey || !c.consumerSecret) {
     throw new Error('M-Pesa consumer key/secret are not configured.');
@@ -98,9 +151,10 @@ export async function getAccessToken({ force = false } = {}) {
   }
 
   const basic = Buffer.from(`${c.consumerKey}:${c.consumerSecret}`).toString('base64');
-  const res = await fetch(
+  const res = await darajaFetch(
     `${c.baseUrl}/oauth/v1/generate?grant_type=client_credentials`,
-    { headers: { Authorization: `Basic ${basic}` }, cache: 'no-store' }
+    { headers: { Authorization: `Basic ${basic}` }, cache: 'no-store' },
+    { viaRelay }
   );
 
   const body = await res.json().catch(() => ({}));
@@ -233,19 +287,23 @@ export function securityCredential() {
 // Requests
 // ---------------------------------------------------------------------------
 
-async function darajaPost(path, payload) {
+async function darajaPost(path, payload, { viaRelay = false } = {}) {
   const c = darajaConfig();
-  const token = await getAccessToken();
+  const token = await getAccessToken({ viaRelay });
 
-  const res = await fetch(`${c.baseUrl}${path}`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
+  const res = await darajaFetch(
+    `${c.baseUrl}${path}`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+      cache: 'no-store',
     },
-    body: JSON.stringify(payload),
-    cache: 'no-store',
-  });
+    { viaRelay }
+  );
 
   const body = await res.json().catch(() => ({}));
   return { ok: res.ok, status: res.status, body };
@@ -391,7 +449,10 @@ export async function b2bPayBill({
     ResultURL: resultUrl,
   };
 
-  const { ok, status, body } = await darajaPost('/mpesa/b2b/v1/paymentrequest', payload);
+  // IP-whitelisted by Safaricom, so it must leave through the relay.
+  const { ok, status, body } = await darajaPost('/mpesa/b2b/v1/paymentrequest', payload, {
+    viaRelay: true,
+  });
 
   if (!ok || String(body.ResponseCode ?? '') !== '0') {
     const error = new Error(

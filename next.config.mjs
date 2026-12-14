@@ -44,6 +44,11 @@ const nextConfig = {
     '/api/**': ['./ProductionCertificate.cer', './SandboxCertificate.cer'],
   },
 
+  // undici carries the B2B calls through the Daraja egress relay. Load it from
+  // node_modules at runtime instead of bundling it, as it is a Node-only
+  // networking library with its own wasm parser.
+  serverExternalPackages: ['undici'],
+
   // The Women Biz360 masterclass ran once and will not run again, so its pages
   // are gone. The URLs are kept as permanent redirects rather than left to 404:
   // they were shared on WhatsApp and in the partner's own posts, and everything
