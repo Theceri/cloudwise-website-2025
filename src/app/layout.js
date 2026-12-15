@@ -61,7 +61,6 @@ export const metadata = {
     follow: true,
     googleBot: { index: true, follow: true, 'max-image-preview': 'large' },
   },
-  icons: { icon: '/icon.png' },
 };
 
 export const viewport = {
