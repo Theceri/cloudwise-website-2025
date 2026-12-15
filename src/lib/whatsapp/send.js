@@ -8,12 +8,20 @@ import 'server-only';
  * admin alerts go out from that account to ADMIN_WHATSAPP. When the two are the
  * same number, the alerts land in the "Message yourself" chat.
  *
+ * OpenWA, a second gateway on the same server, is linked to the same account as
+ * another device. When WAHA cannot send (its session dropped, or it does not
+ * answer), the message goes out through OpenWA instead. The server repairs and
+ * reports a dropped gateway on its own (/usr/local/bin/wa-crosswatch.py).
+ *
  * Called straight over HTTPS: the API we use is one endpoint wide.
  */
 
 // A payment webhook awaits the admin alert, and Safaricom retries a webhook that
 // answers slowly. WhatsApp must never be the reason it does.
 const TIMEOUT_MS = 5000;
+// OpenWA takes 2 to 4 seconds to send, so it gets more time. The fallback only
+// runs after WAHA failed, so the normal path stays at TIMEOUT_MS.
+const FALLBACK_TIMEOUT_MS = 12000;
 
 // WhatsApp accepts far more, but an alert longer than this is not being read.
 const MAX_LENGTH = 3500;
@@ -34,6 +42,12 @@ export function whatsappConfig() {
     url: (process.env.WAHA_URL || '').replace(/\/+$/, ''),
     apiKey: process.env.WAHA_API_KEY || '',
     session: process.env.WAHA_SESSION || 'default',
+    // The fallback gateway. Optional: without it, a WAHA failure is final.
+    openwa: {
+      url: (process.env.OPENWA_URL || '').replace(/\/+$/, ''),
+      apiKey: process.env.OPENWA_API_KEY || '',
+      session: process.env.OPENWA_SESSION || '',
+    },
     // Comma-separated phone numbers. Everyone here gets the admin alerts.
     admins: (process.env.ADMIN_WHATSAPP || '')
       .split(',')
@@ -45,6 +59,62 @@ export function whatsappConfig() {
 export function isWhatsAppConfigured() {
   const cfg = whatsappConfig();
   return Boolean(cfg.url && cfg.apiKey);
+}
+
+function isOpenWAConfigured(cfg) {
+  return Boolean(cfg.openwa.url && cfg.openwa.apiKey && cfg.openwa.session);
+}
+
+function failure(err, timeoutMs) {
+  return err?.name === 'TimeoutError' ? `no answer in ${timeoutMs / 1000}s` : err?.message;
+}
+
+async function sendViaWaha(cfg, chatId, body) {
+  try {
+    const res = await fetch(`${cfg.url}/api/sendText`, {
+      method: 'POST',
+      headers: {
+        'X-Api-Key': cfg.apiKey,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      // No link previews: building one makes WAHA fetch the page first, which
+      // is slow, and the alerts carry several links.
+      body: JSON.stringify({ session: cfg.session, chatId, text: body, linkPreview: false }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, error: json?.message || json?.error || `HTTP ${res.status}` };
+    // The NOWEB engine answers with `key.id`; the browser engines with `id`.
+    return { ok: true, id: json?.key?.id || json?.id?._serialized || json?.id || null };
+  } catch (err) {
+    return { ok: false, error: failure(err, TIMEOUT_MS) };
+  }
+}
+
+async function sendViaOpenWA(cfg, chatId, body) {
+  const { url, apiKey, session } = cfg.openwa;
+  try {
+    const res = await fetch(`${url}/api/sessions/${encodeURIComponent(session)}/messages/send-text`, {
+      method: 'POST',
+      headers: {
+        'X-API-Key': apiKey,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ chatId, text: body, linkPreview: false }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(FALLBACK_TIMEOUT_MS),
+    });
+
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, error: json?.message || json?.error || `HTTP ${res.status}` };
+    return { ok: true, id: json?.messageId || json?.id || null };
+  } catch (err) {
+    return { ok: false, error: failure(err, FALLBACK_TIMEOUT_MS) };
+  }
 }
 
 function trim(text) {
@@ -71,34 +141,18 @@ export async function sendWhatsApp({ to, text }) {
 
   const results = await Promise.all(
     chats.map(async (chatId) => {
-      try {
-        const res = await fetch(`${cfg.url}/api/sendText`, {
-          method: 'POST',
-          headers: {
-            'X-Api-Key': cfg.apiKey,
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-          },
-          // No link previews: building one makes WAHA fetch the page first, which
-          // is slow, and the alerts carry several links.
-          body: JSON.stringify({ session: cfg.session, chatId, text: body, linkPreview: false }),
-          cache: 'no-store',
-          signal: AbortSignal.timeout(TIMEOUT_MS),
-        });
+      const waha = await sendViaWaha(cfg, chatId, body);
+      if (waha.ok) return { chatId, ok: true, via: 'waha', id: waha.id };
+      console.error(`[whatsapp] WAHA could not send to ${chatId}:`, waha.error);
 
-        const json = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          const error = json?.message || json?.error || `HTTP ${res.status}`;
-          console.error(`[whatsapp] WAHA rejected the message to ${chatId}:`, error);
-          return { chatId, ok: false, error };
-        }
-        // The NOWEB engine answers with `key.id`; the browser engines with `id`.
-        return { chatId, ok: true, id: json?.key?.id || json?.id?._serialized || json?.id || null };
-      } catch (err) {
-        const error = err?.name === 'TimeoutError' ? `no answer in ${TIMEOUT_MS / 1000}s` : err?.message;
-        console.error(`[whatsapp] send to ${chatId} failed:`, error);
-        return { chatId, ok: false, error };
+      if (!isOpenWAConfigured(cfg)) return { chatId, ok: false, error: waha.error };
+      const openwa = await sendViaOpenWA(cfg, chatId, body);
+      if (openwa.ok) {
+        console.warn(`[whatsapp] sent to ${chatId} through OpenWA because WAHA failed`);
+        return { chatId, ok: true, via: 'openwa', id: openwa.id, wahaError: waha.error };
       }
+      console.error(`[whatsapp] OpenWA could not send to ${chatId} either:`, openwa.error);
+      return { chatId, ok: false, error: `WAHA: ${waha.error}; OpenWA: ${openwa.error}` };
     })
   );
 
@@ -124,6 +178,29 @@ export async function whatsappSessionStatus() {
     const json = await res.json().catch(() => ({}));
     if (!res.ok) return { ok: false, status: `HTTP ${res.status}`, error: json?.message || null };
     return { ok: json.status === 'WORKING', status: json.status, number: json.me?.id || null };
+  } catch (err) {
+    return { ok: false, status: 'UNREACHABLE', error: err?.message };
+  }
+}
+
+/**
+ * The OpenWA session's state. "ready" means it can send. Used by the outside
+ * watch (/api/cron/gateway-watch), which raises the alarm when neither gateway can.
+ */
+export async function openwaSessionStatus() {
+  const cfg = whatsappConfig();
+  if (!isOpenWAConfigured(cfg)) return { ok: false, status: 'NOT_CONFIGURED' };
+  const { url, apiKey, session } = cfg.openwa;
+
+  try {
+    const res = await fetch(`${url}/api/sessions/${encodeURIComponent(session)}`, {
+      headers: { 'X-API-Key': apiKey, Accept: 'application/json' },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, status: `HTTP ${res.status}`, error: json?.message || null };
+    return { ok: json.status === 'ready', status: json.status, number: json.phone || null };
   } catch (err) {
     return { ok: false, status: 'UNREACHABLE', error: err?.message };
   }
