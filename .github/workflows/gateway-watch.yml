@@ -1,0 +1,25 @@
+# Outside watch on the WhatsApp gateways (WAHA and OpenWA on the One Voice server).
+# The Vercel Hobby plan only allows daily crons, so GitHub calls the check instead.
+# The endpoint emails the admins when no gateway can send. If the website itself
+# does not answer, this run fails and GitHub emails the repository owner.
+name: WhatsApp gateway watch
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Call /api/cron/gateway-watch
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -sS --fail-with-body --max-time 60 --retry 2 --retry-delay 10 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            https://www.cloudwise.co.ke/api/cron/gateway-watch
