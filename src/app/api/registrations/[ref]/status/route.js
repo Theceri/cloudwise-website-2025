@@ -40,6 +40,8 @@ export async function GET(request, { params }) {
       value: reportedValue(registration),
       receipt: registration.paymentReceipt || null,
       method: registration.paymentMethod || null,
+      // Paid straight into the bank: the page explains the bank's SMS wording.
+      paidDirect: registration.settlementState === 'direct',
     });
   }
 
@@ -92,6 +94,7 @@ export async function GET(request, { params }) {
         amount: registration.amount,
         receipt,
         method: 'mpesa-stk',
+        paidDirect: Boolean(payment.paidDirect),
       });
     }
 

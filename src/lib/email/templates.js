@@ -217,6 +217,12 @@ export function paymentConfirmed({ registration: reg }) {
       ...scheduleRows(reg),
       ['Paid', escapeHtml(formatKes(reg.amount))],
       ['Receipt', `<code>${escapeHtml(reg.paymentReceipt || '—')}</code>`],
+      // The prompt paid our Equity account directly, so the customer's M-Pesa
+      // SMS names Equity's paybill (Safaricom's name for 247247), not us.
+      reg.settlementState === 'direct' && [
+        'Paid to',
+        'Cloudwise Limited’s account at Equity Bank. Your M-Pesa SMS says “Equity Paybill Account”.',
+      ],
     ])}
     ${heading('Bring these with you')}
     ${list(bring.map(escapeHtml))}

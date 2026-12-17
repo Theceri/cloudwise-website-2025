@@ -9,6 +9,7 @@ import {
   Copy,
   CreditCard,
   Loader2,
+  ShieldCheck,
   Smartphone,
 } from 'lucide-react';
 
@@ -58,6 +59,7 @@ export function Checkout({ booking, fallback, cardEnabled, directPay }) {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [receipt, setReceipt] = useState(booking.receipt || null);
+  const [paidDirect, setPaidDirect] = useState(Boolean(booking.paidDirect));
 
   const pollTimer = useRef(null);
   const pollDeadline = useRef(0);
@@ -116,6 +118,7 @@ export function Checkout({ booking, fallback, cardEnabled, directPay }) {
         if (data.status === 'paid') {
           stopPolling();
           setReceipt(data.receipt || null);
+          setPaidDirect(Boolean(data.paidDirect));
           setState('paid');
           return;
         }
@@ -241,7 +244,7 @@ export function Checkout({ booking, fallback, cardEnabled, directPay }) {
     return (
       <>
         {unpaidAtLoad.current && <PurchaseReport {...funnel} />}
-        <PaidPanel booking={booking} receipt={receipt} />
+        <PaidPanel booking={booking} receipt={receipt} paidDirect={paidDirect} directPay={directPay} />
       </>
     );
   }
@@ -280,15 +283,9 @@ export function Checkout({ booking, fallback, cardEnabled, directPay }) {
               <p className="mt-1 text-sm text-white/55">
                 We send a request to your phone. Enter your PIN and you are done.
               </p>
-              {directPay && (
-                <p className="mt-2 text-[13px] leading-relaxed text-white/45">
-                  The prompt asks you to pay <span className="text-white/70">cloudwise-limited</span>.
-                  Your M-Pesa SMS then says <span className="text-white/70">{directPay.smsPayee}</span>,
-                  because the money goes straight into Cloudwise Limited&apos;s account at{' '}
-                  {directPay.bankName}.
-                </p>
-              )}
             </div>
+
+            {directPay && <DirectPayGuide directPay={directPay} />}
 
             <label htmlFor="mpesa-phone" className="block text-sm font-medium text-white/85">
               M-Pesa number
@@ -324,7 +321,9 @@ export function Checkout({ booking, fallback, cardEnabled, directPay }) {
             {message && state === 'waiting' && (
               <p className="flex items-start gap-2 text-sm text-white/70">
                 <Loader2 size={15} className="mt-0.5 shrink-0 animate-spin text-ember" />
-                {message} This page updates by itself — no need to refresh.
+                {message}
+                {directPay && ` The prompt is from ${directPay.promptPayee}.`} This page updates by
+                itself — no need to refresh.
               </p>
             )}
 
@@ -495,7 +494,7 @@ function CopyRow({ label, value, display, onCopy, copied }) {
   );
 }
 
-function PaidPanel({ booking, receipt }) {
+function PaidPanel({ booking, receipt, paidDirect, directPay }) {
   return (
     <div className="card-dark p-8 text-center">
       <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-ember/15 text-ember">
@@ -514,6 +513,19 @@ function PaidPanel({ booking, receipt }) {
         {receipt && <Row label="M-Pesa receipt" value={receipt} mono />}
       </dl>
 
+      {paidDirect && (
+        <p className="mx-auto mt-6 flex max-w-sm items-start gap-2.5 rounded-xl border border-ember/25 bg-ember/[0.07] px-4 py-3 text-left text-[13px] leading-relaxed text-white/70">
+          <ShieldCheck size={16} className="mt-0.5 shrink-0 text-ember" />
+          <span>
+            Your M-Pesa SMS says{' '}
+            <strong className="font-semibold text-white">
+              {directPay?.smsPayee || 'Equity Paybill Account'}
+            </strong>
+            . That is Cloudwise Limited&apos;s account at {directPay?.bankName || 'Equity Bank'}.
+          </span>
+        </p>
+      )}
+
       <p className="mx-auto mt-6 max-w-md text-sm text-white/60">
         {booking.track === 'kickstart'
           ? 'Your Google Meet link arrives on WhatsApp and email before the session. Afterwards you get every prompt in writing and a Ksh 500 credit toward your next course.'
@@ -529,6 +541,60 @@ function PaidPanel({ booking, receipt }) {
         </Link>
       </div>
     </div>
+  );
+}
+
+/**
+ * What the customer's phone will say, shown before they pay.
+ *
+ * The prompt names us but the M-Pesa SMS names the bank's paybill, because the
+ * money goes straight into our Equity account. An SMS naming someone else
+ * looks like a scam unless the page said so first, so this sits between the
+ * heading and the phone field, where nobody can pay without passing it.
+ */
+function DirectPayGuide({ directPay }) {
+  return (
+    <div className="rounded-2xl border border-ember/30 bg-ember/[0.07] p-4 sm:p-5">
+      <p className="flex items-center gap-2 font-display text-[15px] font-semibold text-white">
+        <ShieldCheck size={17} className="shrink-0 text-ember" />
+        What your phone will show
+      </p>
+
+      <ol className="mt-3.5 grid gap-2.5 sm:grid-cols-2">
+        <PhoneStep step={1} label="The prompt">
+          Pay <strong>{directPay.promptPayee}</strong>
+          {directPay.account && (
+            <>
+              , Account no. <strong className="font-mono">{directPay.account}</strong>
+            </>
+          )}
+        </PhoneStep>
+        <PhoneStep step={2} label="The M-Pesa SMS">
+          Sent to <strong>{directPay.smsPayee}</strong>
+        </PhoneStep>
+      </ol>
+
+      <p className="mt-3.5 text-[13px] leading-relaxed text-white/65">
+        Both are Cloudwise. Your payment goes straight into Cloudwise Limited&apos;s account at{' '}
+        {directPay.bankName}.
+      </p>
+    </div>
+  );
+}
+
+function PhoneStep({ step, label, children }) {
+  return (
+    <li className="rounded-xl border border-white/10 bg-ink/40 p-3.5">
+      <span className="flex items-center gap-2 font-mono text-[0.6rem] uppercase tracking-eyebrow text-white/45">
+        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-ember/20 text-ember">
+          {step}
+        </span>
+        {label}
+      </span>
+      <span className="mt-1.5 block text-sm text-white/80 [&_strong]:font-semibold [&_strong]:text-white">
+        {children}
+      </span>
+    </li>
   );
 }
 

@@ -32,11 +32,20 @@ function maskEmail(email = '') {
 
 /**
  * What the customer will see when the prompt pays the bank directly, or null.
- * Only names and the bank go to the browser, never the account number.
+ *
+ * The account goes to the browser only when it is a short collection code:
+ * it is printed on the customer's prompt anyway, and seeing it here first is
+ * what makes the prompt look familiar. A full bank account number stays out.
  */
 function directPayNotice() {
   const direct = directToBankConfig();
-  return direct.enabled ? { smsPayee: direct.smsPayee, bankName: direct.bankName } : null;
+  if (!direct.enabled) return null;
+  return {
+    promptPayee: direct.promptPayee,
+    smsPayee: direct.smsPayee,
+    bankName: direct.bankName,
+    account: direct.account.length <= 8 ? direct.account : null,
+  };
 }
 
 export default async function CheckoutPage({ params }) {
@@ -64,6 +73,7 @@ export default async function CheckoutPage({ params }) {
     phone: normalisePhone(registration.phone) ? displayPhone(registration.phone) : '',
     kenyanPhone: Boolean(normalisePhone(registration.phone)),
     receipt: registration.paymentReceipt || null,
+    paidDirect: registration.settlementState === 'direct',
     track: registration.track,
     // The value reported to Meta and GA4: list price less any credit, the same
     // figure the server sends. `amount` is what is charged, which in test mode
