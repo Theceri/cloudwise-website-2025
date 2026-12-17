@@ -70,6 +70,7 @@ export function directToBankConfig() {
     // What the customer sees. The prompt names us ("Do you want to pay Kshs. 11
     // to cloudwise-limited Account no. …?"), but the M-Pesa SMS afterwards
     // names the bank's paybill, which the checkout page explains up front.
+    promptPayee: process.env.MPESA_STK_PROMPT_PAYEE || 'cloudwise-limited',
     smsPayee: process.env.MPESA_STK_SMS_PAYEE || 'Equity Paybill Account',
     bankName: process.env.SETTLEMENT_BANK_NAME || 'Equity Bank',
   };
