@@ -42,6 +42,39 @@ export function darajaConfig() {
   };
 }
 
+/**
+ * Where an STK prompt's money goes.
+ *
+ * By default it lands in our own paybill. With MPESA_STK_DIRECT_TO_BANK=true
+ * the prompt is still authorised by our paybill (BusinessShortCode and passkey)
+ * but names the bank's paybill as PartyB and our bank account as the account
+ * reference, so the customer pays Equity directly in one M-Pesa transaction.
+ * Nothing then sits in the paybill, so there is nothing for a B2B sweep to move.
+ *
+ * Proven live on 17 Dec 2026: Safaricom accepted PartyB 247247 and Equity
+ * credited Cloudwise Limited, both with the full 13-digit account (receipt
+ * ULH8Z6BLFE) and with Equity's short collection code (receipt ULH8Z6BQ87).
+ */
+export function directToBankConfig() {
+  const enabled = process.env.MPESA_STK_DIRECT_TO_BANK === 'true';
+  const paybill = process.env.SETTLEMENT_BANK_PAYBILL || '247247';
+  // Equity also issues short collection codes for 247247. One reads better on
+  // the customer's prompt and fits Daraja's 12-character account reference.
+  const account = String(
+    process.env.MPESA_STK_BANK_ACCOUNT || process.env.SETTLEMENT_ACCOUNT_NUMBER || ''
+  ).replace(/\s+/g, '');
+  return {
+    enabled: enabled && Boolean(paybill && account),
+    paybill,
+    account,
+    // What the customer sees. The prompt names us ("Do you want to pay Kshs. 11
+    // to cloudwise-limited Account no. …?"), but the M-Pesa SMS afterwards
+    // names the bank's paybill, which the checkout page explains up front.
+    smsPayee: process.env.MPESA_STK_SMS_PAYEE || 'Equity Paybill Account',
+    bankName: process.env.SETTLEMENT_BANK_NAME || 'Equity Bank',
+  };
+}
+
 export function isDarajaConfigured() {
   const c = darajaConfig();
   return Boolean(c.consumerKey && c.consumerSecret && c.shortcode && c.passkey);
@@ -315,12 +348,17 @@ async function darajaPost(path, payload, { viaRelay = false } = {}) {
  * `accountReference` is what appears on their statement and is our registration
  * reference — it is also the account number for the manual paybill fallback, so
  * both payment paths reconcile to the same record.
+ *
+ * When paying direct to the bank (see directToBankConfig), the account
+ * reference must be our bank account instead, and the booking is matched by
+ * the CheckoutRequestID alone, as it always is for STK payments.
  */
 export async function stkPush({ phone, amount, accountReference, description, callbackUrl }) {
   const c = darajaConfig();
   const msisdn = normalisePhone(phone);
   if (!msisdn) throw new Error('That does not look like a Kenyan mobile number.');
 
+  const direct = directToBankConfig();
   const timestamp = darajaTimestamp();
   const payload = {
     BusinessShortCode: c.shortcode,
@@ -329,11 +367,13 @@ export async function stkPush({ phone, amount, accountReference, description, ca
     TransactionType: 'CustomerPayBillOnline',
     Amount: Math.round(Number(amount)),
     PartyA: msisdn,
-    PartyB: c.shortcode,
+    PartyB: direct.enabled ? direct.paybill : c.shortcode,
     PhoneNumber: msisdn,
     CallBackURL: callbackUrl,
-    // Daraja truncates both of these; keep them short and meaningful.
-    AccountReference: String(accountReference).slice(0, 12),
+    // Daraja truncates both of these; keep them short and meaningful. The bank
+    // account is never cut: a shortened number is a different account, and
+    // Daraja accepted Equity's full 13 digits in the live test.
+    AccountReference: direct.enabled ? direct.account : String(accountReference).slice(0, 12),
     TransactionDesc: String(description || 'Training fee').slice(0, 13),
   };
 
@@ -352,6 +392,8 @@ export async function stkPush({ phone, amount, accountReference, description, ca
     checkoutRequestId: body.CheckoutRequestID,
     merchantRequestId: body.MerchantRequestID,
     customerMessage: body.CustomerMessage,
+    // Where the money will land: our paybill, or the bank's paybill directly.
+    paidInto: direct.enabled ? { paybill: direct.paybill, bank: direct.bankName } : null,
     request: redact(payload),
     response: body,
   };

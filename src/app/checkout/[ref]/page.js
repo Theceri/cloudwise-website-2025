@@ -4,7 +4,7 @@ import { CalendarDays, Laptop, MapPin } from 'lucide-react';
 
 import { Checkout } from '@/components/training/Checkout';
 import { Reveal } from '@/components/anim/Reveal';
-import { displayPhone, normalisePhone, paybillInstructions } from '@/lib/payments/daraja';
+import { directToBankConfig, displayPhone, normalisePhone, paybillInstructions } from '@/lib/payments/daraja';
 import { isCardPaymentEnabled } from '@/lib/payments/paystack';
 import { getRegistration } from '@/lib/store';
 import {
@@ -28,6 +28,15 @@ function maskEmail(email = '') {
   if (!name || !domain) return email;
   const visible = name.slice(0, Math.min(2, name.length));
   return `${visible}${'•'.repeat(Math.max(name.length - visible.length, 1))}@${domain}`;
+}
+
+/**
+ * What the customer will see when the prompt pays the bank directly, or null.
+ * Only names and the bank go to the browser, never the account number.
+ */
+function directPayNotice() {
+  const direct = directToBankConfig();
+  return direct.enabled ? { smsPayee: direct.smsPayee, bankName: direct.bankName } : null;
 }
 
 export default async function CheckoutPage({ params }) {
@@ -91,6 +100,7 @@ export default async function CheckoutPage({ params }) {
               <Checkout
                 booking={booking}
                 fallback={paybillInstructions(registration.reference)}
+                directPay={directPayNotice()}
                 cardEnabled={isCardPaymentEnabled()}
               />
             </Reveal>

@@ -272,6 +272,7 @@ export const trainingRegistration = defineType({
       options: {
         list: [
           { title: 'Not applicable', value: 'na' },
+          { title: 'Paid straight into the bank', value: 'direct' },
           { title: 'Owed', value: 'pending' },
           { title: 'Queued', value: 'queued' },
           { title: 'Settling', value: 'settling' },

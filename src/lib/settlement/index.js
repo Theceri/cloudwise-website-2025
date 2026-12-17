@@ -69,6 +69,17 @@ export function settlementConfig() {
   };
 }
 
+/**
+ * The settlement state a payment takes once its collection completes.
+ *
+ * A prompt that paid the bank's paybill directly (`paidDirect`) is already in
+ * the bank, so it is `direct`: never owed, never swept. Everything else is
+ * `pending` until a sweep moves it.
+ */
+export function settlementStateOnCompletion(payment) {
+  return payment?.paidDirect ? 'direct' : 'pending';
+}
+
 export function isSettlementConfigured() {
   const cfg = settlementConfig();
   return cfg.enabled && Boolean(ADAPTERS[cfg.adapter]) && Boolean(cfg.accountNumber);
@@ -120,6 +131,10 @@ export async function maybeSettle(payment, { force = false } = {}) {
   }
   if (!SWEEPABLE_PROVIDERS.has(payment.provider)) {
     return { settled: false, reason: `${payment.provider} settles on its own rails` };
+  }
+  // The customer paid the bank directly. Sweeping would pay it a second time.
+  if (payment.paidDirect || payment.settlementState === 'direct') {
+    return { settled: false, reason: 'paid straight into the bank' };
   }
 
   // Already handled by an earlier delivery of this callback. `force` is for the
@@ -212,7 +227,7 @@ export async function settleBatch({ now = new Date() } = {}) {
   if (!cfg.accountNumber) return { settled: false, reason: 'no destination account configured' };
 
   const candidates = (await listUnsettledPayments({ limit: 200 })).filter(
-    (p) => p.status === 'completed' && SWEEPABLE_PROVIDERS.has(p.provider)
+    (p) => p.status === 'completed' && SWEEPABLE_PROVIDERS.has(p.provider) && !p.paidDirect
   );
 
   // Claim each payment. A failed or stale one is revived, as a forced retry would.

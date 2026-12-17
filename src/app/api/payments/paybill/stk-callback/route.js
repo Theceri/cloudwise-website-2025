@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { confirmPayment, onPaymentFailed } from '@/lib/lifecycle';
 import { parseStkCallback } from '@/lib/payments/daraja';
+import { settlementStateOnCompletion } from '@/lib/settlement';
 import { getPayment, getRegistration, patchPayment } from '@/lib/store';
 
 export const runtime = 'nodejs';
@@ -51,7 +52,7 @@ export async function POST(request) {
       resultDescription: callback.resultDescription || null,
       rawCallback: JSON.stringify(body, null, 2),
       completedAt: new Date().toISOString(),
-      ...(callback.succeeded ? { settlementState: 'pending' } : {}),
+      ...(callback.succeeded ? { settlementState: settlementStateOnCompletion(payment) } : {}),
     });
 
     const registration = await getRegistration(payment.registrationRef);
@@ -66,7 +67,7 @@ export async function POST(request) {
         payment: {
           ...payment,
           status: 'completed',
-          settlementState: 'pending',
+          settlementState: settlementStateOnCompletion(payment),
           receipt: callback.receipt,
         },
         method: 'mpesa-stk',

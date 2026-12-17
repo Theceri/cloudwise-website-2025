@@ -812,21 +812,81 @@ should read **Not applicable** (card money settles through Paystack, not us).
 Now the part you specifically wanted: **money paid by M-Pesa should end up in the
 Cloudwise Equity account without anyone doing anything.**
 
-### First, the honest constraint
-
-M-Pesa payments land in the Cloudwise paybill, which is a Safaricom account. Only
-Safaricom can move money out of it. SasaPay — or any other provider — cannot
-reach into it. So there are two real options, and the website supports both:
+### The options
 
 | Option | How it works | When to choose it |
 |---|---|---|
-| **A. Daraja B2B** | Collect on your own paybill. The website then sends the money to Equity's deposit paybill (`247247`) against your account number. One provider for everything. | **Recommended.** You already have the paybill. |
-| **B. SasaPay** | Collect *and* pay out on SasaPay. Money sits in a SasaPay working account, and SasaPay sends it to Equity by bank transfer. | If SasaPay's rails turn out smoother, or you want their reporting. Requires moving M-Pesa collection off Daraja. |
+| **Direct. The prompt pays Equity** | The M-Pesa prompt is sent by our paybill, but the money goes to Equity's paybill `247247`. The customer pays the bank in one transaction. Nothing sits in our paybill. | **Recommended for prompt payments.** Tested live on 17 December 2026. |
+| **A. Daraja B2B** | Collect on our paybill. The website then sends the money to `247247` with a second transaction. | Only for money that is already in our paybill. It needs a manual Utility-to-Working move first, so it is not automatic today. |
+| **B. SasaPay** | Collect *and* pay out on SasaPay. | If we move M-Pesa collection off Daraja. |
 
-Both are built. You choose with one setting. **Do not mix them** — collecting on
-Daraja and settling on SasaPay cannot work, for the reason above.
+Payers who use the **paybill box** (they type 4131947 themselves) still pay into
+our paybill. The direct option cannot help them. For that money, switch on
+Safaricom's daily auto-settlement to Equity in the M-PESA org portal.
 
-### Option A — Daraja B2B (recommended)
+**Do not mix A and B.** SasaPay cannot move money out of a Safaricom paybill.
+
+### Direct: the prompt pays Equity (recommended)
+
+#### How it works
+
+Every prompt names two shortcodes:
+
+| Field | Meaning | Value |
+|---|---|---|
+| `BusinessShortCode` | The paybill whose passkey allows the prompt | `4131947` (ours) |
+| `PartyB` | The paybill that receives the money | `247247` (Equity) |
+| `AccountReference` | The account at that paybill | Our Equity collection code, or the 13-digit account number |
+
+Safaricom still sends the result to our callback URL. The website confirms the
+seat as usual and matches the payment by its `CheckoutRequestID`.
+
+#### What the customer sees
+
+1. The prompt: *"Do you want to pay Kshs. 11 to cloudwise-limited Account no. 359588? Enter M-PESA PIN:"*
+2. The M-Pesa SMS: *"... sent to Equity Paybill Account for account 359588 ..."*
+3. Equity sends the owner two SMS for each payment: "received via M-Pesa" and
+   "deposited to Equity Account in favor of CLOUDWISE LIMITED".
+
+The checkout page tells customers about the SMS wording before they pay, so it
+does not look like a scam.
+
+#### Settings (Vercel, Production)
+
+| Setting | Value | Meaning |
+|---|---|---|
+| `MPESA_STK_DIRECT_TO_BANK` | `true` | Switches the direct route on. Set it to `false` to go back to our paybill at once. |
+| `MPESA_STK_BANK_ACCOUNT` | `359588` | Equity's short collection code for Cloudwise. If it is not set, the website uses `SETTLEMENT_ACCOUNT_NUMBER`. |
+| `SETTLEMENT_BANK_PAYBILL` | `247247` | Equity's paybill. This is the default. |
+| `MPESA_STK_SMS_PAYEE` | `Equity Paybill Account` | Optional. The name the M-Pesa SMS shows. This is the default. |
+
+Redeploy after you change a setting.
+
+**Never shorten the account.** A shortened account number is a different
+account. Daraja accepted all 13 digits in the live test, so the code sends the
+value exactly as set.
+
+#### What the records show
+
+- The payment has **Paid straight into the bank** ticked, and **Paid into**
+  says `Equity Bank (paybill 247247)`.
+- Its settlement state is **Paid straight into the bank** (`direct`). The B2B
+  sweep and the daily job skip it, so it is never paid out a second time.
+- The admin alert on email and WhatsApp says **Bank settlement: Paid straight
+  into Equity**.
+
+#### Live tests, 17 December 2026
+
+| Receipt | Account reference | Result |
+|---|---|---|
+| ULH8Z6BLFE | `0470282931870` | Credited to CLOUDWISE LIMITED |
+| ULH8Z6BVQ9 | `0470282931870` | Credited |
+| ULH8Z6BQ87 | `359588` | Credited to CLOUDWISE LIMITED |
+
+M-Pesa refuses the same amount to the same paybill twice within a few minutes,
+with result code 17, "Rule limited". If you test twice, change the amount.
+
+### Option A — Daraja B2B
 
 #### 8.A.1 Ask Safaricom to enable B2B
 

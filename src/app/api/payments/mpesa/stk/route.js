@@ -79,6 +79,9 @@ export async function POST(request) {
       registrationRef: reference,
       amount: registration.amount,
       phone: msisdn,
+      // Set when the prompt paid the bank's paybill directly. The payment then
+      // never sits in our paybill, so settlement must leave it alone.
+      ...(result.paidInto ? { paidDirect: true, paidInto: `${result.paidInto.bank} (paybill ${result.paidInto.paybill})` } : {}),
       rawRequest: JSON.stringify(result.request, null, 2),
       rawResponse: JSON.stringify(result.response, null, 2),
     });
