@@ -50,7 +50,7 @@ function watchIntervalFor(elapsedMs) {
   return 30000;
 }
 
-export function Checkout({ booking, fallback, cardEnabled }) {
+export function Checkout({ booking, fallback, cardEnabled, directPay }) {
   // Someone who booked with a foreign number is almost certainly paying by card.
   const [method, setMethod] = useState(cardEnabled && !booking.kenyanPhone ? 'card' : 'mpesa');
   const [phone, setPhone] = useState(booking.phone || '');
@@ -280,6 +280,14 @@ export function Checkout({ booking, fallback, cardEnabled }) {
               <p className="mt-1 text-sm text-white/55">
                 We send a request to your phone. Enter your PIN and you are done.
               </p>
+              {directPay && (
+                <p className="mt-2 text-[13px] leading-relaxed text-white/45">
+                  The prompt asks you to pay <span className="text-white/70">cloudwise-limited</span>.
+                  Your M-Pesa SMS then says <span className="text-white/70">{directPay.smsPayee}</span>,
+                  because the money goes straight into Cloudwise Limited&apos;s account at{' '}
+                  {directPay.bankName}.
+                </p>
+              )}
             </div>
 
             <label htmlFor="mpesa-phone" className="block text-sm font-medium text-white/85">

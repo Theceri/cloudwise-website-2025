@@ -22,6 +22,7 @@ import {
 } from '@/lib/resources';
 
 import { certificateKindLabel, cvLine, linkedInAddUrl, verifyUrl } from '@/lib/certificate-shared';
+import { settlementLabel } from '@/lib/settlement/labels';
 
 import { latestFirst, rosterAttachment } from './roster-csv';
 import {
@@ -711,7 +712,7 @@ export function adminSignupAlert({ registration: reg, roster, event, credit }) {
       isPayment && ['Receipt', `<code>${escapeHtml(reg.paymentReceipt || '—')}</code>`],
       isPayment && [
         'Bank settlement',
-        escapeHtml(reg.settlementState || 'not started'),
+        escapeHtml(settlementLabel(reg.settlementState)),
       ],
       reg.creditApplied && ['Credit used', `${escapeHtml(formatKes(reg.creditApplied.amountKes))} · <code>${escapeHtml(reg.creditApplied.code)}</code>`],
       reg.teamLead && ['Team lead', `${escapeHtml(String(reg.headcount || ''))} people · follow up today`],

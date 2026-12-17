@@ -256,6 +256,8 @@ async function recordPayment({ registration, payment, method, receipt, paidAt, p
     paymentMethod: method,
     paymentReceipt: receipt || null,
     paidAt: when,
+    // Already in the bank: the admin alert says so instead of "not started".
+    ...(payment?.paidDirect ? { settlementState: 'direct' } : {}),
   };
 
   await patchRegistration(registration.reference, paidFields);

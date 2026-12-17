@@ -76,6 +76,14 @@ export const trainingPayment = defineType({
 
     // --- Settlement leg ---------------------------------------------------
     defineField({
+      name: 'paidDirect',
+      title: 'Paid straight into the bank',
+      description: 'The M-Pesa prompt paid the bank paybill directly, so there is nothing to sweep.',
+      type: 'boolean',
+      readOnly: true,
+    }),
+    defineField({ name: 'paidInto', title: 'Paid into', type: 'string', readOnly: true }),
+    defineField({
       name: 'settlementState',
       title: 'Settlement state',
       type: 'string',
@@ -83,6 +91,7 @@ export const trainingPayment = defineType({
       options: {
         list: [
           { title: 'Not applicable', value: 'na' },
+          { title: 'Paid straight into the bank', value: 'direct' },
           { title: 'Owed', value: 'pending' },
           { title: 'Queued', value: 'queued' },
           { title: 'Settling', value: 'settling' },
@@ -126,7 +135,8 @@ export const trainingPayment = defineType({
       const badge =
         { completed: '✅', pending: '🟡', failed: '⛔', partial: '⚠️', unmatched: '❓' }[status] ||
         '·';
-      const settled = settlementState === 'settled' ? ' → 🏦 settled' : '';
+      const settled =
+        settlementState === 'settled' ? ' → 🏦 settled' : settlementState === 'direct' ? ' → 🏦 paid direct' : '';
       return {
         title: `${badge} ${ref} · Ksh ${Number(amount || 0).toLocaleString('en-KE')}`,
         subtitle: `${provider || 'unknown'}${settled}`,

@@ -6,6 +6,7 @@ import {
   formatDay,
   getTrack,
 } from '@/lib/training';
+import { settlementLabel } from '@/lib/settlement/labels';
 
 /**
  * The roster as a spreadsheet, attached to every admin email.
@@ -59,7 +60,7 @@ const COLUMNS = [
   ['Paid with', (r) => r.paymentMethod],
   ['Receipt', (r) => r.paymentReceipt],
   ['Paid at', (r) => isoToLocal(r.paidAt)],
-  ['Bank settlement', (r) => r.settlementState],
+  ['Bank settlement', (r) => (r.settlementState ? settlementLabel(r.settlementState) : '')],
   ['Registered at', (r) => isoToLocal(r.createdAt)],
 ];
 

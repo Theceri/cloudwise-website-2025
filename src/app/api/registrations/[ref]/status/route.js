@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { confirmPayment, onPaymentFailed } from '@/lib/lifecycle';
 import { isDarajaConfigured, stkQuery } from '@/lib/payments/daraja';
+import { settlementStateOnCompletion } from '@/lib/settlement';
 import { getRegistration, latestPaymentFor, patchPayment } from '@/lib/store';
 import { normaliseReference, reportedValue } from '@/lib/training';
 
@@ -75,12 +76,12 @@ export async function GET(request, { params }) {
         resultDescription: query.description || 'Confirmed by status query.',
         rawCallback: JSON.stringify(query.raw, null, 2),
         completedAt: new Date().toISOString(),
-        settlementState: 'pending',
+        settlementState: settlementStateOnCompletion(payment),
       });
 
       await confirmPayment({
         registration,
-        payment: { ...payment, status: 'completed', settlementState: 'pending', receipt },
+        payment: { ...payment, status: 'completed', settlementState: settlementStateOnCompletion(payment), receipt },
         method: 'mpesa-stk',
         receipt,
       });

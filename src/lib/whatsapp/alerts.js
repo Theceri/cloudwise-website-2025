@@ -2,6 +2,7 @@ import { SITE_URL } from '@/lib/constants';
 import { creditHandoff, groupRoster } from '@/lib/email/templates';
 import { latestFirst } from '@/lib/email/roster-csv';
 import { TRACK_WBH, TRACKS, formatDay, formatKes, getTrack } from '@/lib/training';
+import { settlementLabel } from '@/lib/settlement/labels';
 
 /**
  * The WhatsApp version of every admin alert about the AI courses.
@@ -106,7 +107,7 @@ function buildSignupAlert({ registration: reg, roster, event, credit }) {
       !isPayment && ['Amount due', formatKes(reg.amount)],
       isPayment && ['Paid with', reg.paymentMethod || '—'],
       isPayment && ['Receipt', reg.paymentReceipt || '—'],
-      isPayment && ['Bank settlement', reg.settlementState || 'not started'],
+      isPayment && ['Bank settlement', settlementLabel(reg.settlementState)],
       reg.creditApplied && ['Credit used', `${formatKes(reg.creditApplied.amountKes)} (${reg.creditApplied.code})`],
       utm && ['Ad source', utm]
     ),
