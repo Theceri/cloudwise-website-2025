@@ -35,6 +35,8 @@ export const COMPANY_INFO = {
   geo: { lat: -1.2661101, lng: 36.8013824 },
   googleMapsUrl: 'https://www.google.com/maps?cid=15434400946695365550',
   googleReviewsUrl: 'https://www.google.com/maps?cid=15434400946695365550',
+  // Opens the "Write a review" box on the profile directly.
+  googleWriteReviewUrl: 'https://g.page/r/Ca7jutTiATLWEBM/review',
   directionsUrl: 'https://www.google.com/maps/dir/?api=1&destination=-1.2661101,36.8013824',
   stats: {
     projectsDone: 33,

@@ -1,5 +1,3 @@
-'use client';
-
 import Link from 'next/link';
 import { Brain, Zap, ShieldCheck, MapPin, ArrowUpRight } from 'lucide-react';
 import { Hero } from '@/components/home/Hero';
@@ -10,6 +8,10 @@ import { Testimonials } from '@/components/Testimonials';
 import { CtaBand } from '@/components/CtaBand';
 import { Reveal } from '@/components/anim/Reveal';
 import { Counter } from '@/components/anim/Counter';
+
+// Rebuilt hourly so the Google reviews band picks up new reviews. Google itself
+// is asked at most once a day (src/lib/google-reviews.js).
+export const revalidate = 3600;
 
 const WHY = [
   { icon: Brain, title: 'AI-first by default', desc: 'We build with the latest models (Claude, GPT, Gemini) and ship AI that genuinely moves the needle.' },
