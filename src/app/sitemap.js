@@ -32,6 +32,8 @@ const STATIC_ROUTES = [
   ['/portfolio', '2026-06-17'],
   ['/contact', '2026-10-14'],
   ['/blog', '2026-06-29'],
+  ['/privacy', '2026-12-24'],
+  ['/terms', '2026-12-24'],
 ];
 const SERVICES_UPDATED = '2026-06-29';
 const PROJECTS_UPDATED = '2025-10-07';

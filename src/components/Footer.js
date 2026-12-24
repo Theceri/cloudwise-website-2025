@@ -108,7 +108,11 @@ export function Footer() {
 
       <div className="container-px flex flex-col items-center justify-between gap-4 border-t border-white/10 py-7 text-xs text-white/40 md:flex-row">
         <p>© {new Date().getFullYear()} {COMPANY_INFO.legalName}. All rights reserved.</p>
-        <p className="font-mono uppercase tracking-eyebrow">Your ICT partner — Nairobi, KE</p>
+        <div className="flex items-center gap-5">
+          <Link href="/privacy" className="transition-colors hover:text-white/70">Privacy</Link>
+          <Link href="/terms" className="transition-colors hover:text-white/70">Terms</Link>
+          <p className="font-mono uppercase tracking-eyebrow">Your ICT partner — Nairobi, KE</p>
+        </div>
       </div>
     </footer>
   );
